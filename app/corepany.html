@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Corepany // Organization & Sunset Visualizer</title>
+  <style>
+    body { margin: 0; background: #0d1117; color: #f8fafc; font-family: system-ui, sans-serif; overflow: hidden; }
+    #controls {
+      position: fixed; top: 16px; right: 20px; z-index: 10;
+      display: flex; gap: 8px; background: rgba(15, 23, 42, 0.88);
+      padding: 10px 14px; border-radius: 8px; border: 1px solid #334155;
+    }
+    input, select, button {
+      background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+      padding: 6px 10px; border-radius: 5px; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { background: #334155; }
+    #exportBtn { background: #991b1b; border-color: #dc2626; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <select id="modeSelect">
+      <option value="github">GitHub Org</option>
+      <option value="company">Company</option>
+    </select>
+    <input id="searchInput" type="text" placeholder="e.g., vercel, google, apple" value="vercel" />
+    <button id="searchBtn">Visualize</button>
+    <button id="playBtn">Pause</button>
+    <button id="resetBtn">Replay</button>
+    <button id="exportBtn">Export Sunset JSON</button>
+  </div>
+  <canvas id="stage"></canvas>
+
+  <script type="module">
+    import { CorepanyVisualizer } from "./corepanyVisualizer.js";
+
+    const canvas = document.getElementById("stage");
+    const viz = new CorepanyVisualizer(canvas);
+
+    async function runSearch() {
+      const query = document.getElementById("searchInput").value;
+      const mode = document.getElementById("modeSelect").value;
+      const res = await fetch(`http://127.0.0{encodeURIComponent(query)}?mode=${mode}`);
+      if (!res.ok) return alert("Organization not found.");
+      const data = await res.json();
+      viz.loadEntity(data.entity, data.items);
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", runSearch);
+    document.getElementById("playBtn").addEventListener("click", (e) => {
+      const playing = viz.togglePlay();
+      e.target.textContent = playing ? "Pause" : "Play";
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => viz.resetTimeline());
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const manifest = viz.getDiscontinuedManifest();
+      const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "discontinued_manifest.json";
+      a.click();
+    });
+
+    runSearch();
+  </script>
+</body>
+</html>
