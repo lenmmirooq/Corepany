@@ -4,7 +4,7 @@ export interface RawEntityItem {
   launched: string;        // "YYYY-MM"
   discontinued: string | null;
 }
-
+//main script :
 export interface SimNode {
   id: string;
   name: string;
