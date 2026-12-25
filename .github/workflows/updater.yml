@@ -1,0 +1,109 @@
+name: Update Corepany
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # Check every 6 hours
+  workflow_dispatch:
+    inputs:
+      force_tag:
+        description: "Optional specific release tag to apply (e.g. v1.2.0)"
+        required: false
+        type: string
+
+concurrency:
+  group: corepany-updater
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-update:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_REPO: lenmmirooq/corepany
+      STATE_FILE: .corepany-version
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_TAG: ${{ inputs.force_tag }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$FORCE_TAG" ]; then
+            api_url="https://api.github.com/repos/${UPSTREAM_REPO}/releases/tags/${FORCE_TAG}"
+          else
+            api_url="https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest"
+          fi
+
+          release_json=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "$api_url")
+
+          tag_name=$(echo "$release_json" | jq -r '.tag_name // empty')
+          tarball_url=$(echo "$release_json" | jq -r '.tarball_url // empty')
+
+          if [ -z "$tag_name" ]; then
+            echo "No published release found for ${UPSTREAM_REPO}."
+            exit 0
+          fi
+
+          current_tag=""
+          if [ -f "$STATE_FILE" ]; then
+            current_tag=$(cat "$STATE_FILE" | tr -d '[:space:]')
+          fi
+
+          echo "tag=$tag_name" >> "$GITHUB_OUTPUT"
+          echo "tarball_url=$tarball_url" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$FORCE_TAG" ] && [ "$tag_name" = "$current_tag" ]; then
+            echo "Already up to date (${tag_name})."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New release detected: ${current_tag:-none} -> ${tag_name}"
+            echo "updated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download and apply Corepany update
+        if: steps.release.outputs.updated == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          TARBALL_URL: ${{ steps.release.outputs.tarball_url }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p /tmp/corepany
+          curl -fsSL "$TARBALL_URL" -o /tmp/corepany/release.tar.gz
+          tar -xzf /tmp/corepany/release.tar.gz -C /tmp/corepany --strip-components=1
+
+          # Replace this block with your actual sync/build/copy logic:
+          # rsync -av --delete /tmp/corepany/ ./vendor/corepany/
+
+          printf '%s\n' "$TAG" > "$STATE_FILE"
+
+      - name: Commit updated version state
+        if: steps.release.outputs.updated == 'true'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(corepany): update to ${TAG}"
+          git push
+          
