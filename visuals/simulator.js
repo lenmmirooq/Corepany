@@ -9,22 +9,22 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Example structure supporting any company, GitHub org, products, or releases
+// Example structure supporting any company, GitHub org, products or releases.
 const treeData = {
   id: 'root',
-  label: 'Acme Corp', // Any company or GitHub organization name
-  type: 'organization', // 'company' | 'organization'
+  label: 'Acme Corp', // Any company or GitHub organization name //
+  type: 'organization', // 'company' | 'organization' //
   isRoot: true,
   children: [
     {
       id: 'prod-1',
-      label: 'Core Engine', // Any product or repository name
+      label: 'Core Engine', // Any product or repository name //
       type: 'product',
-      status: 'active', // 'active' | 'fading' | 'discontinued'
+      status: 'active', // 'active' | 'fading' | 'discontinued' //
       children: [
         {
           id: 'rel-1',
-          label: 'v2.4.0-alpha', // Any release or sub-product name
+          label: 'v2.4.0-alpha', // Any release or sub-product name //
           type: 'release',
           status: 'active',
           children: []
